@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>Neo Saving</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d1117">
+
+  <style>
+    body {
+      margin: 0;
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: system-ui, sans-serif;
+    }
+    .center {
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .card {
+      background: #161b22;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 0 1px rgba(88,166,255,0.2);
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      background: #0d1117;
+      color: #e6edf3;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #58a6ff;
+      color: #0d1117;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    button.secondary {
+      background: transparent;
+      color: #8b949e;
+      border: 1px solid #30363d;
+    }
+    .goal-row {
+      padding: 10px 0;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .goal-delete {
+      color: #ff6b81;
+      font-size: 14px;
+      margin-left: 10px;
+    }
+
+    /* ポップアップ */
+    #goalPopup, #pinPopup {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+    }
+    #popupBox, #pinPopupBox {
+      width: 90%;
+      max-width: 380px;
+      background: #161b22;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 0 0 1px rgba(88,166,255,0.3);
+    }
+    .progress-bar {
+      width: 100%;
+      height: 12px;
+      background: #30363d;
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .progress-inner {
+      height: 100%;
+      background: #58a6ff;
+      width: 0%;
+    }
+
+    /* ロック画面 */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: #0d1117;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    #lockBox {
+      width: 90%;
+      max-width: 360px;
+      background: #161b22;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 0 0 1px rgba(88,166,255,0.2);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ロック画面 -->
+<div id="lockScreen">
+  <div id="lockBox">
+    <h2 style="text-align:center;margin-top:0;">Neo Saving ロック</h2>
+    <p style="text-align:center;color:#8b949e;margin-top:-6px;">PIN を入力してね</p>
+
+    <input type="number" inputmode="numeric" id="pinInput" placeholder="PIN (初期値 0000)" maxlength="8">
+    <button id="unlockBtn">解除</button>
+
+    <p id="lockStatus" style="text-align:center;color:#8b949e;font-size:14px;"></p>
+  </div>
+</div>
+
+<div class="center">
+
+  <!-- 残高 -->
+  <div class="card">
+    <h2 style="margin-top:0;">Neo Saving</h2>
+    <p>現在の残高</p>
+    <div class="amount" id="balanceText">0</div>
+    <button class="secondary" id="lockBtn">ロックする</button>
+  </div>
+
+  <!-- 入出金 -->
+  <div class="card">
+    <h3 style="margin-top:0;">入出金</h3>
+    <input type="number" id="amountInput" inputmode="numeric" placeholder="金額を入力">
+    <button id="addBtn">貯金する</button>
+    <button class="secondary" id="subBtn">引き出す</button>
+  </div>
+
+  <!-- 目標一覧 -->
+  <div class="card" id="goalListCard">
+    <h3 style="margin-top:0;">目標一覧</h3>
+    <div id="goalList"></div>
+  </div>
+
+  <!-- 目標追加 -->
+  <div class="card">
+    <h3 style="margin-top:0;">目標を追加</h3>
+    <input type="text" id="goalName" placeholder="目標名（例：Switch）">
+    <input type="number" id="goalTarget" inputmode="numeric" placeholder="目標金額（円）">
+    <button id="addGoalBtn">追加</button>
+  </div>
+
+  <!-- 履歴 -->
+  <div class="card">
+    <h3 style="margin-top:0;">履歴</h3>
+    <div id="historyList"></div>
+    <button class="secondary" id="clearHistoryBtn">履歴を消す</button>
+  </div>
+
+  <!-- PIN 設定 -->
+  <div class="card">
+    <h3 style="margin-top:0;">PIN 設定</h3>
+    <button class="secondary" id="changePinBtn">PIN を変更する</button>
+  </div>
+
+</div>
+
+<!-- 目標ポップアップ -->
+<div id="goalPopup">
+  <div id="popupBox">
+    <h3 id="popupName"></h3>
+    <p id="popupInfo"></p>
+
+    <div class="progress-bar">
+      <div class="progress-inner" id="popupProgress"></div>
+    </div>
+
+    <input type="number" id="popupAddAmount" inputmode="numeric" placeholder="この目標に貯金する金額">
+    <button id="popupAddBtn">追加する</button>
+
+    <button class="secondary" id="popupDeleteBtn">この目標を削除</button>
+    <button id="popupCloseBtn">閉じる</button>
+  </div>
+</div>
+
+<!-- PIN変更ポップアップ -->
+<div id="pinPopup">
+  <div id="pinPopupBox">
+    <h3>PIN を変更</h3>
+    <input
+      id="newPinInput"
+      type="number"
+      inputmode="numeric"
+      pattern="[0-9]*"
+      placeholder="新しい PIN（数字のみ）"
+    >
+    <button id="savePinBtn">保存</button>
+    <button class="secondary" id="closePinPopupBtn">閉じる</button>
+  </div>
+</div>
+
+<script>
+  /* ===== 初期値 ===== */
+  if (!localStorage.getItem("pin_code")) localStorage.setItem("pin_code", "0000");
+  if (!localStorage.getItem("balance")) localStorage.setItem("balance", "0");
+  if (!localStorage.getItem("history")) localStorage.setItem("history", "[]");
+  if (!localStorage.getItem("goals")) localStorage.setItem("goals", "[]");
+
+  /* ===== ロック画面 ===== */
+  const lockScreen = document.getElementById("lockScreen");
+  const pinInput = document.getElementById("pinInput");
+  const unlockBtn = document.getElementById("unlockBtn");
+  const lockStatus = document.getElementById("lockStatus");
+
+  unlockBtn.onclick = () => {
+    const correct = localStorage.getItem("pin_code");
+    if (pinInput.value === correct) {
+      lockStatus.textContent = "解除しました";
+      lockStatus.style.color = "#3fb950";
+      setTimeout(() => {
+        lockScreen.style.display = "none";
+        pinInput.value = "";
+      }, 200);
+    } else {
+      lockStatus.textContent = "PIN が違います";
+      lockStatus.style.color = "#ff6b81";
+    }
+  };
+
+  document.getElementById("lockBtn").onclick = () => {
+    lockScreen.style.display = "flex";
+    lockStatus.textContent = "";
+    pinInput.value = "";
+  };
+
+  /* ===== 残高・履歴 ===== */
+  const balanceText = document.getElementById("balanceText");
+  const amountInput = document.getElementById("amountInput");
+  const historyList = document.getElementById("historyList");
+
+  function loadState() {
+    balanceText.textContent = Number(localStorage.getItem("balance")).toLocaleString();
+    renderHistory();
+    renderGoalList();
+  }
+
+  function renderHistory() {
+    const history = JSON.parse(localStorage.getItem("history"));
+    historyList.innerHTML = "";
+
+    if (history.length === 0) {
+      historyList.innerHTML = `<p style="color:#8b949e;">履歴はありません</p>`;
+      return;
+    }
+
+    history.slice().reverse().forEach(h => {
+      const div = document.createElement("div");
+      div.className = "history-item";
+      div.innerHTML = `
+        <span>${h.type === "add" ? "貯金" : "引き出し"} (${h.time})</span>
+        <span class="${h.type === "add" ? "tag-add" : "tag-sub"}">
+          ${h.type === "add" ? "+" : "-"}${h.amount.toLocaleString()}円
+        </span>
+      `;
+      historyList.appendChild(div);
+    });
+  }
+
+  function addHistory(type, amount) {
+    const history = JSON.parse(localStorage.getItem("history"));
+    const now = new Date();
+    const time = `${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2,"0")}`;
+    history.push({ type, amount, time });
+    localStorage.setItem("history", JSON.stringify(history));
+  }
+
+  document.getElementById("addBtn").onclick = () => {
+    const v = Number(amountInput.value);
+    if (!v || v <= 0) {
+      alert("金額を入力してください");
+      return;
+    }
+
+    let balance = Number(localStorage.getItem("balance"));
+    balance += v;
+    localStorage.setItem("balance", balance);
+
+    addHistory("add", v);
+    loadState();
+    amountInput.value = "";
+  };
+
+  document.getElementById("subBtn").onclick = () => {
+    const v = Number(amountInput.value);
+    if (!v || v <= 0) {
+      alert("金額を入力しください");
+      return;
+    }
+
+    let balance = Number(localStorage.getItem("balance"));
+    balance -= v;
+    if (balance < 0) balance = 0;
+    localStorage.setItem("balance", balance);
+
+    addHistory("sub", v);
+    loadState();
+    amountInput.value = "";
+  };
+
+  document.getElementById("clearHistoryBtn").onclick = () => {
+    if (confirm("履歴を全部消しますか？")) {
+      localStorage.setItem("history", "[]");
+      loadState();
+    }
+  };
+
+  /* ===== 目標管理 ===== */
+  const goalList = document.getElementById("goalList");
+  const goalPopup = document.getElementById("goalPopup");
+  const popupName = document.getElementById("popupName");
+  const popupInfo = document.getElementById("popupInfo");
+  const popupProgress = document.getElementById("popupProgress");
+  const popupAddAmount = document.getElementById("popupAddAmount");
+  const popupAddBtn = document.getElementById("popupAddBtn");
+  const popupDeleteBtn = document.getElementById("popupDeleteBtn");
+  const popupCloseBtn = document.getElementById("popupCloseBtn");
+
+  let currentGoalId = null;
+
+  function renderGoalList() {
+    const goals = JSON.parse(localStorage.getItem("goals"));
+    goalList.innerHTML = "";
+
+    if (goals.length === 0) {
+      goalList.innerHTML = `<p style="color:#8b949e;">目標がありません</p>`;
+      return;
+    }
+
+    goals.forEach(g => {
+      const percent = Math.min(100, Math.floor((g.saved / g.target) * 100));
+
+      const row = document.createElement("div");
+      row.className = "goal-row";
+      row.innerHTML = `
+        <span>${g.name}　${percent}%</span>
+        <span class="goal-delete" data-id="${g.id}">削除</span>
+      `;
+
+      // 詳細ポップアップ
+      row.onclick = (e) => {
+        if (e.target.classList.contains("goal-delete")) return;
+        showGoalPopup(g.id);
+      };
+
+      // 削除
+      row.querySelector(".goal-delete").onclick = (e) => {
+        e.stopPropagation();
+        deleteGoal(g.id);
+      };
+
+      goalList.appendChild(row);
+    });
+  }
+
+  function showGoalPopup(id) {
+    const goals = JSON.parse(localStorage.getItem("goals"));
+    const g = goals.find(x => x.id === id);
+
+    currentGoalId = id;
+
+    const percent = Math.min(100, Math.floor((g.saved / g.target) * 100));
+
+    popupName.textContent = "🎯 " + g.name;
+    popupInfo.textContent = `進捗：${percent}%（${g.saved.toLocaleString()} / ${g.target.toLocaleString()} 円）`;
+    popupProgress.style.width = percent + "%";
+
+    popupAddAmount.value = "";
+
+    goalPopup.style.display = "flex";
+  }
+
+  popupCloseBtn.onclick = () => {
+    goalPopup.style.display = "none";
+  };
+
+  popupAddBtn.onclick = () => {
+    const v = Number(popupAddAmount.value);
+    if (!v || v <= 0) {
+      alert("金額を入力してください");
+      return;
+    }
+
+    let goals = JSON.parse(localStorage.getItem("goals"));
+    const g = goals.find(x => x.id === currentGoalId);
+
+    g.saved += v;
+
+    localStorage.setItem("goals", JSON.stringify(goals));
+
+    popupAddAmount.value = "";
+    showGoalPopup(currentGoalId);
+    renderGoalList();
+  };
+
+  popupDeleteBtn.onclick = () => {
+    deleteGoal(currentGoalId);
+    goalPopup.style.display = "none";
+  };
+
+  function deleteGoal(id) {
+    let goals = JSON.parse(localStorage.getItem("goals"));
+    goals = goals.filter(g => g.id !== id);
+    localStorage.setItem("goals", JSON.stringify(goals));
+    renderGoalList();
+  }
+
+  document.getElementById("addGoalBtn").onclick = () => {
+    const name = document.getElementById("goalName").value.trim();
+    const target = Number(document.getElementById("goalTarget").value);
+
+    if (!name || target <= 0) {
+      alert("名前と金額を正しく入力してください");
+      return;
+    }
+
+    const goals = JSON.parse(localStorage.getItem("goals"));
+    goals.push({
+      id: Math.random().toString(36).slice(2),
+      name,
+      target,
+      saved: 0
+    });
+
+    localStorage.setItem("goals", JSON.stringify(goals));
+
+    document.getElementById("goalName").value = "";
+    document.getElementById("goalTarget").value = "";
+
+    renderGoalList();
+  };
+
+  /* ===== PIN変更ポップアップ ===== */
+  const pinPopup = document.getElementById("pinPopup");
+  const newPinInput = document.getElementById("newPinInput");
+  const savePinBtn = document.getElementById("savePinBtn");
+  const closePinPopupBtn = document.getElementById("closePinPopupBtn");
+
+  document.getElementById("changePinBtn").onclick = () => {
+    newPinInput.value = "";
+    pinPopup.style.display = "flex";
+  };
+
+  closePinPopupBtn.onclick = () => {
+    pinPopup.style.display = "none";
+  };
+
+  savePinBtn.onclick = () => {
+    const newPin = newPinInput.value.trim();
+
+    if (!newPin || !/^[0-9]+$/.test(newPin)) {
+      alert("数字だけで入力してください");
+      return;
+    }
+
+    localStorage.setItem("pin_code", newPin);
+    alert("PIN を変更しました");
+    pinPopup.style.display = "none";
+  };
+
+  loadState();
+
+  /* ===== PWA ===== */
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js");
+  }
+</script>
+
+</body>
+</html>
